@@ -40,20 +40,28 @@ line 9. That earns it a name for the mistake, *wrong year*, and minus one point.
 
 ## Results
 
+![The leaderboard](docs/images/leaderboard.png)
+
 Release 2026.1, 200 questions about 20 reports of small Swedish companies. The score is +1 for a right answer, −1 for a
 misleading one and 0 for no answer, per 100 questions, with its 95% range.
 
 | Model | Reads | Questions in | Score | Read | Calculate | Decline | Misleading | Grounded |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| qwen3-4b-instruct-2507 | Whole report | Swedish | 66 (54 to 78) | 89% | 72% | 80% | 16% | 88% |
+| granite-4.0-h-tiny | Whole report | Swedish | −2 (−12 to 7) | 54% | 67% | 5% | 51% | 57% |
 | Rules, no model | Labels only | Swedish | 100 (100 to 100) | 100% | 100% | n/a | 0% | 100% |
 
-The first models are being tested again after a change of the reply format, see [Method](docs/method.md#the-form-of-the-reply).
+**The danger is not a missing answer but an invented one.** Forty questions have no answer in the reports. Granite gave a
+number for 38 of them, and Qwen for 8. Asked for greenhouse gas emissions, Granite twice gave the revenue of the company.
+
+**Wrong by a factor of a thousand.** Four times Qwen found the right number and then added three zeros, although only
+another table of the report is in thousands. A person who checks the line sees the same digits, and may not notice.
 
 **Do you need a model?** The row *Rules, no model* is a script of about 90 lines that knows the names the law gives to
 the lines of these reports. It is a reference and not a competitor, because it is told which line each question is about.
 
-The open models run with 4-bit weights on four CPU cores. *Grounded* is the share of right numbers for which the model
-also pointed to the right lines. [Method](docs/method.md) explains every column.
+The open models run with 4-bit weights on four CPU cores, and may write 400 tokens per answer. *Grounded* is the share of
+right numbers for which the model also pointed to the right lines. [Method](docs/method.md) explains every column.
 
 ## Why trust it
 

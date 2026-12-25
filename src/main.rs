@@ -236,9 +236,13 @@ fn board(site: &Site, markdown: bool) -> Result<String> {
         let mode = row.run.mode.to_possible_value().map_or_else(String::new, |v| v.get_name().to_owned());
         let language =
             row.run.language.to_possible_value().map_or_else(String::new, |v| v.get_name().to_owned());
+        // Halves go up, as in the web interface. `{:.0}` would write 50.5 as 50.
+        let whole = |n: f64| (n + 0.5).floor();
         let numbers =
-            [right(Tier::Read), right(Tier::Calculate), right(Tier::Decline), row.misleading, row.grounded];
-        let score = format!("{:.0} ({:.0} to {:.0})", row.score, row.range[0], row.range[1]);
+            [right(Tier::Read), right(Tier::Calculate), right(Tier::Decline), row.misleading, row.grounded]
+                .map(whole);
+        let score = format!("{} ({} to {})", whole(row.score), whole(row.range[0]), whole(row.range[1]))
+            .replace('-', "−");
         let unfinished = if row.answered < row.questions { "*" } else { "" };
         let model = format!("{}{unfinished}", row.run.model);
         text += &if markdown {
@@ -248,7 +252,7 @@ fn board(site: &Site, markdown: bool) -> Result<String> {
                 Mode::Rules => "Labels only",
             };
             let language = if row.run.language == Language::Sv { "Swedish" } else { "English" };
-            let mut cells = numbers.map(|n| format!("{n:.0}%"));
+            let mut cells = numbers.map(|n| format!("{n}%"));
             if row.run.mode == Mode::Rules {
                 // It is told which questions have no answer.
                 cells[2] = "n/a".into();
@@ -258,8 +262,8 @@ fn board(site: &Site, markdown: bool) -> Result<String> {
         } else {
             let [read, calculate, decline, misleading, grounded] = numbers;
             format!(
-                "{model:32} {mode:7} {language:3} {score:>18} {read:>5.0}% {calculate:>5.0}% {decline:>7.0}% \
-                 {misleading:>10.0}% {grounded:>8.0}%\n"
+                "{model:32} {mode:7} {language:3} {score:>18} {read:>5}% {calculate:>5}% {decline:>7}% \
+                 {misleading:>10}% {grounded:>8}%\n"
             )
         };
     }
