@@ -72,6 +72,14 @@ Amounts have to be exact. Percentages may differ by 0.1 and ratios by 0.01. A ro
 prints it that way somewhere else, as many reports do in an overview in thousands. A cost may be given with or without a
 minus sign.
 
+### The form of the reply
+
+Servers can force a model to follow a JSON schema, and that can change an answer without anyone noticing. In a trial with
+`value` as a JSON number, Qwen3 4B worked out 31,64 % correctly and then wrote 3164: the schema does not allow a decimal
+comma, so the next digit was all it could write. With `value` as text, but without telling the model, it wrote `null` for
+numbers that it had found. So the value is text, the instructions say so with an example, and both the Swedish and the
+English way to write a number are read.
+
 ### Pointing to the line
 
 A right number is **grounded** if the lines that the model points to show every figure that is needed. A model may point

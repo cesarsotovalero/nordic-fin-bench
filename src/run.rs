@@ -183,7 +183,7 @@ async fn answer(
         let shown = if run.mode == Mode::Full { report.numbered() } else { search::passages(report, text) };
         let response =
             client.ask(settings, &shown, text).await.with_context(|| format!("no answer to {}", q.id))?;
-        let (reply, working) = match read_reply(&response.text) {
+        let (reply, working) = match read_reply(&response.text, &q.unit) {
             Ok((reply, working)) => (Some(reply), working),
             Err(e) => {
                 tracing::debug!("{}: {e:#}: {}", q.id, response.text);
