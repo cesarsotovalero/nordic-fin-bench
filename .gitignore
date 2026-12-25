@@ -1,6 +1,6 @@
 /target
 /data
-/runs
+/site
 node_modules
 /web/dist
 *.tsbuildinfo
