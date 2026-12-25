@@ -185,9 +185,10 @@ async fn answer(
             client.ask(settings, &shown, text).await.with_context(|| format!("no answer to {}", q.id))?;
         let (reply, working) = match read_reply(&response.text, &q.unit) {
             Ok((reply, working)) => (Some(reply), working),
+            // The whole reply is kept, so that a reader can see why it has no answer.
             Err(e) => {
-                tracing::debug!("{}: {e:#}: {}", q.id, response.text);
-                (None, String::new())
+                tracing::debug!("{}: {e:#}", q.id);
+                (None, response.text)
             }
         };
         (reply, working, response.input_tokens, response.output_tokens)

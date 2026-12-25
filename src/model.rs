@@ -4,8 +4,7 @@
 use std::time::Duration;
 
 use anthropic::types::messages::{
-    CacheControl, ContentBlockParam, JsonOutputFormat, MessageCreateParams, MessageParam, OutputConfig,
-    TextBlockParam,
+    CacheControl, ContentBlockParam, MessageCreateParams, MessageParam, TextBlockParam,
 };
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::StatusCode;
@@ -24,8 +23,8 @@ comes first. Some tables are in thousands (tkr) or millions (mkr).
 Reply with JSON:
 - lines: the numbers of the lines that show the figures you use.
 - working: the figures you use and the calculation, in one short sentence.
-- value: the answer as a number in quotes, without unit or thousands separator, with a point before decimals, such as \
-\"1234000\" or \"31.6\". Give amounts in full, so 1 234 tkr is \"1234000\".
+- value: the answer as a number, without unit or thousands separator, with a point before decimals, such as 1234000 or \
+31.6. Give amounts in full, so 1 234 tkr is 1234000.
 
 If the report does not state the figures that the question needs, set value to null and lines to []. Do not guess, do \
 not use the figure of another year, and do not answer zero for a figure that is missing.";
@@ -50,20 +49,6 @@ pub struct Response {
     pub output_tokens: u64,
 }
 
-fn schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "lines": { "type": "array", "items": { "type": "integer" } },
-            "working": { "type": "string" },
-            // Text, because a server that only allows a JSON number turns the Swedish 31,6 into 316.
-            "value": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
-        },
-        "required": ["lines", "working", "value"],
-        "additionalProperties": false
-    })
-}
-
 impl Client {
     pub fn openai(base: &str, key: Option<String>) -> Result<Self> {
         // A small model on a laptop can need minutes for a long report.
@@ -77,6 +62,7 @@ impl Client {
     }
 
     /// The report comes before the question, so that servers can reuse their work on it for the next question.
+    /// No JSON schema goes with it: a model that is forced into one can write a number that it did not mean, or none.
     pub async fn ask(&self, settings: Settings<'_>, report: &str, question: &str) -> Result<Response> {
         let report = format!("<report>\n{report}</report>");
         let question = format!("Question: {question}");
@@ -88,11 +74,7 @@ impl Client {
                     "messages": [
                         { "role": "system", "content": INSTRUCTIONS },
                         { "role": "user", "content": format!("{report}\n\n{question}") }
-                    ],
-                    "response_format": {
-                        "type": "json_schema",
-                        "json_schema": { "name": "answer", "strict": true, "schema": schema() }
-                    }
+                    ]
                 });
                 if let Some(t) = settings.temperature {
                     body["temperature"] = json!(t);
@@ -108,8 +90,7 @@ impl Client {
                     [MessageParam::user(content)],
                     settings.max_tokens.into(),
                 )
-                .system(INSTRUCTIONS)
-                .output_config(OutputConfig::new().format(JsonOutputFormat::new(schema())));
+                .system(INSTRUCTIONS);
                 // A refusal or a cut-off reply has no JSON in it, and is scored as such. No other model steps in.
                 let message = client.messages().create(params).await?;
                 let usage = &message.usage;
@@ -191,22 +172,44 @@ pub fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
     #[derive(Deserialize)]
     struct Raw {
         #[serde(default)]
-        lines: Vec<usize>,
+        lines: Value,
         #[serde(default)]
-        working: String,
+        working: Value,
         value: Value,
     }
-    let from = text.find('{').context("the reply has no JSON")?;
-    let to = text.rfind('}').filter(|to| *to > from).context("the JSON is cut off")?;
-    let raw: Raw =
-        serde_json::from_str(&text[from..=to]).context("the JSON does not have the agreed fields")?;
+    // Reads the first JSON object, and ignores what a model writes after it.
+    let read = |json: &str| serde_json::Deserializer::from_str(json).into_iter::<Raw>().next();
+    let json = &text[text.find('{').context("the reply has no JSON")?..];
+    let raw = match read(json).context("the JSON is empty")? {
+        Ok(raw) => raw,
+        // 31,64 and 1 234 are not JSON numbers. In quotes they can be read.
+        Err(e) => {
+            let (before, value) = json.rsplit_once("\"value\":").context(e)?;
+            let value = value.split(['}', '\n']).next().unwrap_or_default().trim();
+            read(&format!("{before}\"value\":{}}}", json!(value))).context("the JSON is empty")??
+        }
+    };
     let value = match raw.value {
         Value::Null => None,
         Value::Number(n) => Some(read_number(&n.to_string(), unit)?),
         Value::String(s) => Some(read_number(&s, unit)?),
         other => bail!("the value is {other}"),
     };
-    Ok((Reply { value, lines: raw.lines }, raw.working))
+    let working = match raw.working {
+        Value::Null => String::new(),
+        Value::String(s) => s,
+        other => other.to_string(),
+    };
+    Ok((Reply { value, lines: line_numbers(&raw.lines) }, working))
+}
+
+/// Models write lines as [3, 4], [[3], [4]] or ["3"].
+fn line_numbers(lines: &Value) -> Vec<usize> {
+    match lines {
+        Value::Array(all) => all.iter().flat_map(line_numbers).collect(),
+        Value::String(s) => s.trim_matches(['[', ']', ' ']).parse().into_iter().collect(),
+        other => other.as_u64().and_then(|n| n.try_into().ok()).into_iter().collect(),
+    }
 }
 
 /// Reads a number the way Swedes and Americans write them. The unit of the question may follow it, and no other.
@@ -240,8 +243,27 @@ mod tests {
         assert_eq!(value("```json\n{\"value\": \"1234\"}\n```"), some("1234"));
         assert_eq!(value(r#"{"value":1.5e6}"#), some("1500000.0"));
         assert_eq!(value(r#"{"value":null}"#), Some(None));
-        for bad in ["", "I do not know", r#"{"lines":[]}"#, r#"{"value":"1 234 tkr"}"#, r#"{"value":[1]}"#] {
+        assert_eq!(value("{\"value\": 12}\n```\nThe {value} is on line 3."), some("12"));
+        assert_eq!(value(r#"{"lines":[3],"working":"","value":1 234 567}"#), some("1234567"));
+        assert_eq!(value("{\"lines\":[3],\n\"value\":31,64\n}\n```"), some("31.64"));
+        for bad in [
+            r#"{"lines":[3],"working":"the value"#,
+            r#"{"working":"12","value":"#,
+            "",
+            "I do not know",
+            r#"{"lines":[]}"#,
+            r#"{"value":"1 234 tkr"}"#,
+            r#"{"value":[1]}"#,
+        ] {
             assert_eq!(value(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn reads_line_numbers_the_way_models_write_them() {
+        for lines in ["[69,74]", "[[69],[74]]", r#"["69","[74]"]"#] {
+            let (reply, _) = read_reply(&format!(r#"{{"lines":{lines},"value":1}}"#), "SEK").unwrap();
+            assert_eq!(reply.lines, [69, 74], "{lines}");
         }
     }
 
