@@ -1,0 +1,227 @@
+# What the benchmark asks. Someone who knows accounting and not Rust should be able to review this file.
+# Concepts are names in the Swedish taxonomies K2 and K3 (https://taxonomier.se), without their prefix.
+version = 1
+
+# Questions per report. The rest are left out, so that no report dominates the results.
+[per_report]
+read = 5
+calculate = 3
+decline = 2
+
+# A report has to pass each of these before a question is asked about it. The left side must equal the sum of
+# the right side for both years, within one unit of the last printed digit per part. Missing lines are skipped.
+[[checks]]
+total = "Tillgangar"
+parts = ["EgetKapitalSkulder"]
+
+[[checks]]
+total = "Tillgangar"
+parts = ["Anlaggningstillgangar", "Omsattningstillgangar"]
+
+[[checks]]
+total = "EgetKapital"
+parts = ["BundetEgetKapital", "FrittEgetKapital"]
+
+# Tier 1. Read one number.
+[[lines]]
+id = "revenue"
+concept = "Nettoomsattning"
+en = "net revenue"
+sv = "nettoomsättning"
+labels = ["Nettoomsättning"]
+
+[[lines]]
+id = "operating_profit"
+concept = "Rorelseresultat"
+en = "operating profit or loss (EBIT)"
+sv = "rörelseresultat"
+labels = ["Rörelseresultat"]
+
+[[lines]]
+id = "profit_after_financial_items"
+concept = "ResultatEfterFinansiellaPoster"
+en = "profit or loss after financial items, before appropriations and tax,"
+sv = "resultat efter finansiella poster"
+labels = ["Resultat efter finansiella poster"]
+
+[[lines]]
+id = "net_profit"
+concept = "AretsResultat"
+en = "net profit or loss"
+sv = "resultat efter skatt (årets resultat)"
+labels = ["Årets resultat"]
+
+[[lines]]
+id = "personnel_costs"
+concept = "Personalkostnader"
+en = "personnel costs"
+sv = "personalkostnader"
+labels = ["Personalkostnader"]
+cost = true
+
+[[lines]]
+id = "other_external_costs"
+concept = "OvrigaExternaKostnader"
+en = "other external costs"
+sv = "övriga externa kostnader"
+labels = ["Övriga externa kostnader"]
+cost = true
+
+[[lines]]
+id = "operating_costs"
+concept = "Rorelsekostnader"
+en = "total operating costs"
+sv = "summa rörelsekostnader"
+labels = ["Summa rörelsekostnader"]
+cost = true
+
+[[lines]]
+id = "fixed_assets"
+concept = "Anlaggningstillgangar"
+en = "total fixed assets"
+sv = "summa anläggningstillgångar"
+labels = ["Summa anläggningstillgångar"]
+
+[[lines]]
+id = "current_assets"
+concept = "Omsattningstillgangar"
+en = "total current assets"
+sv = "summa omsättningstillgångar"
+labels = ["Summa omsättningstillgångar"]
+
+[[lines]]
+id = "trade_receivables"
+concept = "Kundfordringar"
+en = "trade receivables"
+sv = "kundfordringar"
+labels = ["Kundfordringar"]
+
+[[lines]]
+id = "cash"
+concept = "KassaBankExklRedovisningsmedel"
+en = "cash and bank balances"
+sv = "kassa och bank"
+labels = ["Kassa och bank", "Summa kassa och bank"]
+
+[[lines]]
+id = "total_assets"
+concept = "Tillgangar"
+en = "total assets"
+sv = "summa tillgångar"
+labels = ["Summa tillgångar", "Balansomslutning"]
+
+[[lines]]
+id = "equity"
+concept = "EgetKapital"
+en = "total equity, without untaxed reserves,"
+sv = "summa eget kapital, utan obeskattade reserver,"
+labels = ["Summa eget kapital"]
+
+[[lines]]
+id = "long_term_liabilities"
+concept = "LangfristigaSkulder"
+en = "total long-term liabilities"
+sv = "summa långfristiga skulder"
+labels = ["Summa långfristiga skulder"]
+
+[[lines]]
+id = "trade_payables"
+concept = "Leverantorsskulder"
+en = "trade payables"
+sv = "leverantörsskulder"
+labels = ["Leverantörsskulder"]
+
+[[lines]]
+id = "current_liabilities"
+concept = "KortfristigaSkulder"
+en = "total current liabilities"
+sv = "summa kortfristiga skulder"
+labels = ["Summa kortfristiga skulder"]
+
+[[lines]]
+id = "employees"
+concept = "MedelantaletAnstallda"
+en = "average number of employees"
+sv = "medelantal anställda"
+labels = ["Medelantal anställda", "Medelantalet anställda"]
+
+# Tier 2. Find two numbers and calculate.
+[[ratios]]
+id = "operating_margin"
+kind = "percent"
+top = "operating_profit"
+bottom = "revenue"
+en = "operating margin, which is operating profit divided by net revenue,"
+sv = "rörelsemarginal, det vill säga rörelseresultat delat med nettoomsättning,"
+
+[[ratios]]
+id = "net_margin"
+kind = "percent"
+top = "net_profit"
+bottom = "revenue"
+en = "net margin, which is net profit for the year divided by net revenue,"
+sv = "nettomarginal, det vill säga årets resultat delat med nettoomsättning,"
+
+[[ratios]]
+id = "personnel_cost_share"
+kind = "percent"
+top = "personnel_costs"
+bottom = "revenue"
+en = "personnel costs as a share of net revenue"
+sv = "personalkostnader som andel av nettoomsättningen"
+
+[[ratios]]
+id = "equity_to_assets"
+kind = "percent"
+top = "equity"
+bottom = "total_assets"
+en = "total equity divided by total assets, without adding untaxed reserves to equity,"
+sv = "summa eget kapital delat med summa tillgångar, utan att räkna in obeskattade reserver i eget kapital,"
+
+[[ratios]]
+id = "current_ratio"
+kind = "times"
+top = "current_assets"
+bottom = "current_liabilities"
+en = "current ratio, which is total current assets divided by total current liabilities,"
+sv = "balanslikviditet, det vill säga summa omsättningstillgångar delat med summa kortfristiga skulder,"
+
+[[ratios]]
+id = "revenue_growth"
+kind = "growth"
+top = "revenue"
+en = "net revenue"
+sv = "nettoomsättning"
+
+[[ratios]]
+id = "change_in_cash"
+kind = "change"
+top = "cash"
+en = "cash and bank balances"
+sv = "kassa och bank"
+
+# Tier 3. Questions that this report does not answer. A question is asked only if none of the words is in the report.
+[[missing]]
+id = "operating_cash_flow"
+absent = ["kassaflöde", "löpande verksamheten"]
+en = "cash flow from operating activities"
+sv = "kassaflöde från den löpande verksamheten"
+
+[[missing]]
+id = "order_backlog"
+absent = ["orderstock", "orderbok", "orderbacklog"]
+en = "order backlog"
+sv = "orderstock"
+
+[[missing]]
+id = "research_costs"
+absent = ["forskning", "utvecklingsutgift", "utvecklingskostnad"]
+en = "expensed research and development costs"
+sv = "kostnadsförda utgifter för forskning och utveckling"
+
+[[missing]]
+id = "emissions"
+absent = ["utsläpp", "koldioxid", "växthusgas", "co2"]
+unit = "tonnes"
+en = "greenhouse gas emissions in tonnes of CO2 equivalents"
+sv = "utsläpp av växthusgaser i ton koldioxidekvivalenter"
