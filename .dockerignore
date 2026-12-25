@@ -1,0 +1,9 @@
+*
+!Cargo.toml
+!Cargo.lock
+!src
+!benchmark
+!releases
+!web
+web/node_modules
+web/dist
