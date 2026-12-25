@@ -215,11 +215,11 @@ fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
     Ok((Reply { value, lines: line_numbers(&raw.lines) }, working))
 }
 
-/// Models write lines as [3, 4], [[3], [4]] or ["3"].
+/// Models write lines as [3, 4], [[3], [4]], ["3", "4"] or "[3, 4]".
 fn line_numbers(lines: &Value) -> Vec<usize> {
     match lines {
         Value::Array(all) => all.iter().flat_map(line_numbers).collect(),
-        Value::String(s) => s.trim_matches(['[', ']', ' ']).parse().into_iter().collect(),
+        Value::String(s) => s.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect(),
         other => other.as_u64().and_then(|n| n.try_into().ok()).into_iter().collect(),
     }
 }
@@ -281,6 +281,7 @@ mod tests {
             "[\n[69], # line 12 is a note, 69 is right\n[74] // the sum\n]",
             "[[69],[74]]",
             r#"["69","[74]"]"#,
+            r#""[69, 74]""#,
         ] {
             let (reply, _) = read_reply(&format!(r#"{{"lines":{lines},"value":1}}"#), "SEK").unwrap();
             assert_eq!(reply.lines, [69, 74], "{lines}");
