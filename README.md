@@ -5,24 +5,38 @@
   </picture>
 </p>
 
-<p align="center">
-  Can an AI model read a Nordic annual report without misleading you?
-</p>
+<h3 align="center">Can an AI model read a Nordic annual report without misleading you?</h3>
 
 <p align="center">
   <a href="https://github.com/cesarsotovalero/nordic-fin-bench/actions/workflows/ci.yml"><img src="https://github.com/cesarsotovalero/nordic-fin-bench/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/questions-1%2C250-0a4f61" alt="1,250 questions">
+  <img src="https://img.shields.io/badge/reports-125-0a4f61" alt="125 reports">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0a4f61" alt="MIT licence"></a>
 </p>
 
-Most benchmarks for financial AI use American reports in English. NordicFinBench asks models about real annual reports in
-Swedish, and scores each answer against the number that the company tagged in its own filing.
+<p align="center">
+  <a href="https://www.cesarsotovalero.net/nordic-fin-bench/"><b>Leaderboard</b></a> &nbsp;|&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;|&nbsp;
+  <a href="#test-a-model">Test a model</a> &nbsp;|&nbsp;
+  <a href="docs/method.md">Method</a> &nbsp;|&nbsp;
+  <a href="docs/data.md">Data</a>
+</p>
 
-- **Right answers without annotators.** They come from the Inline XBRL tags in the filings. Every one points to the line
-  of the report that shows it.
-- **Punishes misleading, not caution.** A wrong number costs a point. "The report does not say" costs nothing.
-- **Names the mistake.** Wrong year, wrong scale, wrong sign, invented: each is counted on its own.
-- **Repeatable.** Plain code does the scoring. The questions, every answer of every model and the hashes of the reports are
-  in this repository.
+The best-known benchmarks for financial AI use American reports in English. NordicFinBench asks models about real annual
+reports in Swedish, and scores each answer against the number that the company tagged in its own filing.
+
+A wrong number in a credit memo or a valuation is worse than a missing one. So a right answer earns a point, a misleading
+one costs a point, and "the report does not say" costs nothing.
+
+## One question, from start to score
+
+This report is made up, and the answer is real. The question asks for the costs of 2024. The model finds the right line,
+and then takes the number of 2025.
+
+![A question, the answer of a model, and the line of the report marked in yellow](docs/images/question.png)
+
+The right answer, 790,000, comes from a tag in the report itself. The model saw only the numbered lines, and pointed to
+line 9. That earns it a name for the mistake, *wrong year*, and minus one point.
 
 ## Results
 
@@ -35,11 +49,27 @@ misleading one and 0 for no answer, per 100 questions, with its 95% range.
 
 The first models are being tested again after a change of the reply format, see [Method](docs/method.md#the-form-of-the-reply).
 
-**Do you need a model?** The last row is a script of about 90 lines that knows the names the law gives to the lines of
-these reports. It is a reference and not a competitor, because it is told which line each question is about.
+**Do you need a model?** The row *Rules, no model* is a script of about 90 lines that knows the names the law gives to
+the lines of these reports. It is a reference and not a competitor, because it is told which line each question is about.
 
 The open models run with 4-bit weights on four CPU cores. *Grounded* is the share of right numbers for which the model
 also pointed to the right lines. [Method](docs/method.md) explains every column.
+
+## Why trust it
+
+- **Right answers without annotators.** They come from the Inline XBRL tags in the filings. Every one points to the line
+  of the report that shows it.
+- **No model judges another model.** Plain code compares two numbers, and names the mistake.
+- **Repeatable.** The questions, every answer of every model and the hashes of the reports are in this repository. CI
+  computes the published scores again on every change.
+- **Honest about chance.** Each score has a 95% range. Reports that do not add up are left out, and counted.
+
+## What you can use it for
+
+- **Choose a model** for documents in Swedish, by how often it misleads and not only by how often it is right.
+- **Test your own pipeline.** Put it behind an OpenAI-compatible address, and run the same 200 questions after each change.
+- **Build a benchmark for another country.** Tagged filings exist across Europe. What to ask is in one
+  [file](benchmark/tasks.toml) that someone who knows accounting can review.
 
 ## Quick start
 
@@ -110,11 +140,27 @@ flowchart LR
     score --> board["Leaderboard"]
 ```
 
-| Kind of question | Example |
-| --- | --- |
-| Read | Ange bolagets rörelseresultat för räkenskapsåret 2025-07-01 till 2026-06-30, i kronor. |
-| Calculate | State the company's current ratio, which is total current assets divided by total current liabilities, on 2026-06-30, with two decimals. |
-| Decline | State the company's order backlog for the fiscal year 2025-07-01 to 2026-06-30, in SEK. *The report does not say.* |
+There are three kinds of question:
+
+| Kind | Example | Per report |
+| --- | --- | ---: |
+| Read | What was the operating profit of this year, or of the year before? | 5 |
+| Calculate | What is the current ratio? By how many percent did the revenue change? | 3 |
+| Decline | What is the order backlog? *The report does not say.* | 2 |
+
+And one way to score an answer:
+
+```mermaid
+flowchart LR
+    given(["Does the answer<br/>give a number?"]) -- yes --> has2(["Does the report<br/>have the answer?"])
+    given -- no --> has1(["Does the report<br/>have the answer?"])
+    has2 -- yes --> same(["Is it the<br/>tagged number?"])
+    has2 -- no --> invented["Invented: −1"]
+    has1 -- no --> right1["Right: +1"]
+    has1 -- yes --> missed["Missed: 0"]
+    same -- yes --> right2["Right: +1"]
+    same -- no --> wrong["Wrong year, scale,<br/>sign or number: −1"]
+```
 
 | Read more | |
 | --- | --- |
@@ -131,6 +177,10 @@ flowchart LR
   the range before the score.
 - The questions are public, so models trained after December 2026 may have seen them.
 - Nobody has checked the sample of 50 answers by hand yet.
+
+## Cite
+
+GitHub shows the citation under *Cite this repository*. It comes from [CITATION.cff](CITATION.cff).
 
 ## Disclaimer
 

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use this benchmark, please cite it.
+type: software
+title: "NordicFinBench: a benchmark for financial document AI on Nordic annual reports"
+authors:
+  - family-names: Soto Valero
+    given-names: César
+version: 0.1.0
+date-released: 2026-12-25
+license: MIT
+url: https://www.cesarsotovalero.net/nordic-fin-bench/
+repository-code: https://github.com/cesarsotovalero/nordic-fin-bench
+keywords:
+  - benchmark
+  - large language models
+  - annual reports
+  - XBRL
+  - Swedish
