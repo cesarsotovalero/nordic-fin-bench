@@ -197,6 +197,19 @@ async fn asks_a_model_and_goes_on_after_a_failure() {
     // Scoring again changes nothing when the rules are the same.
     let questions = release.questions.iter().map(|q| (q.id.as_str(), q)).collect();
     assert_eq!(run::rescore(&path, &questions).unwrap(), 0);
+
+    // A reply that could not be read is read again, because the program may have learned its form since.
+    let mut kept: Vec<Value> =
+        std::fs::read_to_string(&path).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    for (at, reply) in [(1, r#"{"lines":[1],"value":7}"#), (2, "I do not know")] {
+        kept[at]["outcome"] = json!("invalid");
+        kept[at]["working"] = json!(reply);
+    }
+    std::fs::write(&path, kept.iter().map(|v| format!("{v}\n")).collect::<String>()).unwrap();
+    assert_eq!(run::rescore(&path, &questions).unwrap(), 1);
+    let (_, answers) = run::read(&path).unwrap();
+    assert_eq!((answers[0].outcome != Outcome::Invalid, answers[0].working.as_str()), (true, ""));
+    assert_eq!((answers[1].outcome, answers[1].working.as_str()), (Outcome::Invalid, "I do not know"));
 }
 
 #[tokio::test]

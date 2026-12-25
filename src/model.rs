@@ -167,8 +167,16 @@ async fn post(http: &reqwest::Client, url: &str, key: Option<&str>, body: &Value
     unreachable!("the loop returns on its last attempt")
 }
 
+/// The answer and its working. A reply that cannot be read is kept whole, so that anyone can see why.
+pub fn read_or_keep(text: String, unit: &str) -> (Option<Reply>, String) {
+    match read_reply(&text, unit) {
+        Ok((reply, working)) => (Some(reply), working),
+        Err(_) => (None, text),
+    }
+}
+
 /// Reads the JSON in a reply to a question with this unit. An error means the reply cannot be scored as an answer.
-pub fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
+fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
     #[derive(Deserialize)]
     struct Raw {
         #[serde(default)]
@@ -182,11 +190,15 @@ pub fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
     let json = &text[text.find('{').context("the reply has no JSON")?..];
     let raw = match read(json).context("the JSON is empty")? {
         Ok(raw) => raw,
-        // 31,64 and 1 234 are not JSON numbers. In quotes they can be read.
+        // Models add comments, and write 31,64 or 1 234 without quotes. Neither is JSON.
         Err(e) => {
+            let comment = |l: &str| l.find('#').into_iter().chain(l.find("//")).min().unwrap_or(l.len());
+            let plain = json.lines().map(|l| if l.contains("\"working\"") { l } else { &l[..comment(l)] });
+            let json = plain.collect::<Vec<_>>().join("\n");
             let (before, value) = json.rsplit_once("\"value\":").context(e)?;
             let value = value.split(['}', '\n']).next().unwrap_or_default().trim();
-            read(&format!("{before}\"value\":{}}}", json!(value))).context("the JSON is empty")??
+            let value = serde_json::from_str(value).unwrap_or_else(|_| json!(value));
+            read(&format!("{before}\"value\":{value}}}")).context("the JSON is empty")??
         }
     };
     let value = match raw.value {
@@ -246,6 +258,9 @@ mod tests {
         assert_eq!(value("{\"value\": 12}\n```\nThe {value} is on line 3."), some("12"));
         assert_eq!(value(r#"{"lines":[3],"working":"","value":1 234 567}"#), some("1234567"));
         assert_eq!(value("{\"lines\":[3],\n\"value\":31,64\n}\n```"), some("31.64"));
+        assert_eq!(value("{\"lines\":[3],\n\"value\": 12000 # 12 tkr\n}"), some("12000"));
+        assert_eq!(value("{\"lines\":[3], # none\n\"value\": \"12\"\n}"), some("12"));
+        assert_eq!(value("{\"lines\":[], # none\n\"value\": null\n}"), Some(None));
         for bad in [
             r#"{"lines":[3],"working":"the value"#,
             r#"{"working":"12","value":"#,
@@ -261,7 +276,12 @@ mod tests {
 
     #[test]
     fn reads_line_numbers_the_way_models_write_them() {
-        for lines in ["[69,74]", "[[69],[74]]", r#"["69","[74]"]"#] {
+        for lines in [
+            "[69,74]",
+            "[\n[69], # line 12 is a note, 69 is right\n[74] // the sum\n]",
+            "[[69],[74]]",
+            r#"["69","[74]"]"#,
+        ] {
             let (reply, _) = read_reply(&format!(r#"{{"lines":{lines},"value":1}}"#), "SEK").unwrap();
             assert_eq!(reply.lines, [69, 74], "{lines}");
         }
