@@ -33,12 +33,9 @@ misleading one and 0 for no answer, per 100 questions, with its 95% range.
 
 | Model | Reads | Questions in | Score | Read | Calculate | Decline | Misleading | Grounded |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| granite-4.0-h-tiny | Whole report | Swedish | -6 (-19 to 7) | 45% | 73% | 8% | 52% | 55% |
 | Rules, no model | Labels only | Swedish | 100 (100 to 100) | 100% | 100% | n/a | 0% | 100% |
 
-**The danger is not a missing answer but an invented one.** Of 40 questions that the reports do not answer, granite-4.0-h-tiny
-admitted it for 3 and gave a number for 34. Asked for greenhouse gas emissions, it reported the net revenue of the company
-as tonnes of CO2.
+The first models are being tested again after a change of the reply format, see [Method](docs/method.md#the-form-of-the-reply).
 
 **Do you need a model?** The last row is a script of about 90 lines that knows the names the law gives to the lines of
 these reports. It is a reference and not a competitor, because it is told which line each question is about.
