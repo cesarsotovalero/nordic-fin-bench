@@ -24,8 +24,6 @@ Swedish, and scores each answer against the number that the company tagged in it
 - **Repeatable.** Plain code does the scoring. The questions, every answer of every model and the hashes of the reports are
   in this repository.
 
-![The leaderboard](docs/images/leaderboard.png)
-
 ## Results
 
 Release 2026.1, 200 questions about 20 reports of small Swedish companies. The score is +1 for a right answer, −1 for a
