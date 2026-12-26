@@ -47,21 +47,34 @@ misleading one and 0 for no answer, per 100 questions, with its 95% range.
 
 | Model | Reads | Questions in | Score | Read | Calculate | Decline | Misleading | Grounded |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| qwen3-4b-instruct-2507 | Whole report | Swedish | 66 (54 to 78) | 89% | 72% | 80% | 16% | 88% |
-| granite-4.0-h-tiny | Whole report | Swedish | −2 (−12 to 7) | 54% | 67% | 5% | 51% | 57% |
+| gemma-4-e4b | Whole report | Swedish | 71 (64 to 79) | 97% | 72% | 78% | 15% | 99% |
+| qwen3-4b-instruct-2507 | Whole report | Swedish | 70 (59 to 80) | 91% | 75% | 83% | 15% | 88% |
+| ministral-3-3b-instruct | Whole report | Swedish | 59 (48 to 70) | 83% | 50% | 100% | 18% | 70% |
+| granite-4.0-h-tiny | Whole report | Swedish | −10 (−20 to 1) | 46% | 67% | 5% | 54% | 51% |
 | Rules, no model | Labels only | Swedish | 100 (100 to 100) | 100% | 100% | n/a | 0% | 100% |
 
 **The danger is not a missing answer but an invented one.** Forty questions have no answer in the reports. Granite gave a
-number for 38 of them, and Qwen for 8. Asked for greenhouse gas emissions, Granite twice gave the revenue of the company.
+number for 35 of them, Gemma for 9, Qwen for 7, and Ministral for none. Asked for greenhouse gas emissions, Granite twice
+gave the revenue of the company.
 
-**Wrong by a factor of a thousand.** Four times Qwen found the right number and then added three zeros, although only
-another table of the report is in thousands. A person who checks the line sees the same digits, and may not notice.
+**They read better than they calculate.** The three best models are right in 83% to 97% of the questions that ask for a
+number of the report, and in 50% to 75% of those that need a calculation. Asked for the growth of revenue from 714 to
+1,040, Gemma wrote down the right formula and answered 45.9% instead of 45.7%. Give a model a calculator before you trust
+its ratios.
+
+**Wrong by a factor of a thousand.** All four models did this, Granite and Qwen four times each. They found the right
+number and then added three zeros, although only another table of the report is in thousands. A person who checks the line
+sees the same digits, and may not notice.
+
+**First and second place are a tie.** Gemma scores 71 and Qwen 70, and their ranges overlap almost completely. Gemma
+points to the right line more often, 99% against 88%.
 
 **Do you need a model?** The row *Rules, no model* is a script of about 90 lines that knows the names the law gives to
 the lines of these reports. It is a reference and not a competitor, because it is told which line each question is about.
 
-The open models run with 4-bit weights on four CPU cores, and may write 400 tokens per answer. *Grounded* is the share of
-right numbers for which the model also pointed to the right lines. [Method](docs/method.md) explains every column.
+The open models run with 4-bit weights on four CPU cores, without thinking, and may write 800 tokens per answer.
+*Grounded* is the share of right numbers for which the model also pointed to the right lines. [Method](docs/method.md)
+explains every column.
 
 ## Why trust it
 
