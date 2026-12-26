@@ -175,35 +175,27 @@ pub fn read_or_keep(text: String, unit: &str) -> (Option<Reply>, String) {
     }
 }
 
+#[derive(Deserialize)]
+struct Raw {
+    #[serde(default)]
+    lines: Value,
+    #[serde(default)]
+    working: Value,
+    value: Value,
+}
+
 /// Reads the JSON in a reply to a question with this unit. An error means the reply cannot be scored as an answer.
 fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
-    #[derive(Deserialize)]
-    struct Raw {
-        #[serde(default)]
-        lines: Value,
-        #[serde(default)]
-        working: Value,
-        value: Value,
-    }
     // Reads the first JSON object, and ignores what a model writes after it.
-    let read = |json: &str| serde_json::Deserializer::from_str(json).into_iter::<Raw>().next();
-    let json = &text[text.find('{').context("the reply has no JSON")?..];
-    let raw = match read(json).context("the JSON is empty")? {
-        Ok(raw) => raw,
-        // Models add comments, and write 31,64 or 1 234 without quotes. Neither is JSON.
-        Err(e) => {
-            let comment = |l: &str| l.find('#').into_iter().chain(l.find("//")).min().unwrap_or(l.len());
-            let plain = json.lines().map(|l| if l.contains("\"working\"") { l } else { &l[..comment(l)] });
-            let json = plain.collect::<Vec<_>>().join("\n");
-            let (before, value) = json.rsplit_once("\"value\":").context(e)?;
-            let value = value.split(['}', '\n']).next().unwrap_or_default().trim();
-            let value = serde_json::from_str(value).unwrap_or_else(|_| json!(value));
-            read(&format!("{before}\"value\":{value}}}")).context("the JSON is empty")??
-        }
+    let json = &text[text.find('{').unwrap_or(text.len())..];
+    let raw = match serde_json::Deserializer::from_str(json).into_iter::<Raw>().next() {
+        Some(Ok(raw)) => raw,
+        _ => read_loosely(text).context("the reply has no value")?,
     };
     let value = match raw.value {
         Value::Null => None,
         Value::Number(n) => Some(read_number(&n.to_string(), unit)?),
+        Value::String(s) if s == "null" => None,
         Value::String(s) => Some(read_number(&s, unit)?),
         other => bail!("the value is {other}"),
     };
@@ -213,6 +205,41 @@ fn read_reply(text: &str, unit: &str) -> Result<(Reply, String)> {
         other => other.to_string(),
     };
     Ok((Reply { value, lines: line_numbers(&raw.lines) }, working))
+}
+
+/// Reads a reply that is almost JSON. Models add comments, forget commas and braces, write 31,64 without quotes, or
+/// leave out the name of the last field.
+fn read_loosely(text: &str) -> Option<Raw> {
+    let comment = |l: &str| l.find('#').into_iter().chain(l.find("//")).min().unwrap_or(l.len());
+    let plain = text.lines().map(|l| if l.contains("working") { l } else { &l[..comment(l)] });
+    let plain = plain.collect::<Vec<_>>().join("\n");
+    let after = |name: &str| {
+        plain.rmatch_indices(name).find_map(|(i, _)| {
+            let named = i == 0 || plain[..i].ends_with(['"', '\n']);
+            let rest = plain[i + name.len()..].trim_start_matches('"').trim_start().strip_prefix(':')?;
+            named.then_some(rest.trim_start())
+        })
+    };
+    let value = match after("value") {
+        Some(rest) => rest.split(['}', '\n']).next()?.trim(),
+        None => {
+            let last = plain.rsplit_once('}')?.0.trim_end().lines().last()?.trim();
+            (last.starts_with('"') && last.ends_with('"') && last.matches('"').count() == 2)
+                .then_some(last)?
+        }
+    };
+    let lines = after("lines").and_then(|rest| rest.split(char::is_alphabetic).next()).unwrap_or_default();
+    let working = after("working").unwrap_or_default();
+    let quoted = serde_json::Deserializer::from_str(working).into_iter::<String>().next();
+    let working = match quoted {
+        Some(Ok(working)) => working,
+        _ => working.lines().next().unwrap_or_default().into(),
+    };
+    Some(Raw {
+        lines: json!(lines),
+        working: json!(working),
+        value: serde_json::from_str(value).unwrap_or_else(|_| json!(value)),
+    })
 }
 
 /// Models write lines as [3, 4], [[3], [4]], ["3", "4"] or "[3, 4]".
@@ -261,9 +288,16 @@ mod tests {
         assert_eq!(value("{\"lines\":[3],\n\"value\": 12000 # 12 tkr\n}"), some("12000"));
         assert_eq!(value("{\"lines\":[3], # none\n\"value\": \"12\"\n}"), some("12"));
         assert_eq!(value("{\"lines\":[], # none\n\"value\": null\n}"), Some(None));
+        assert_eq!(value("{\"lines\":[\n\"\"]\n\"working\":\"\",\n\"value\": null\n}"), Some(None));
+        assert_eq!(value("value: null\nlines: []\nworking: No such figure."), Some(None));
+        assert_eq!(value("```json\n{\"lines\":[\"3\"],\n\"working\":\"12\",\n\"34\"\n}\n```"), some("34"));
+        assert_eq!(value("{\"lines\":[\"3\"],\n\"working\":\"12\",\n\"null\"\n}"), Some(None));
         for bad in [
             r#"{"lines":[3],"working":"the value"#,
             r#"{"working":"12","value":"#,
+            r#"{"working":"the value: 12"#,
+            "{\"working\":\n\"12\"",
+            "{\"lines\":[3],\n\"working\":\"12\"\n}",
             "",
             "I do not know",
             r#"{"lines":[]}"#,
@@ -286,6 +320,10 @@ mod tests {
             let (reply, _) = read_reply(&format!(r#"{{"lines":{lines},"value":1}}"#), "SEK").unwrap();
             assert_eq!(reply.lines, [69, 74], "{lines}");
         }
+        let (reply, working) =
+            read_reply("{\"lines\":[\n\"69\",\"74\"],\n\"working\":\"a \\\"b\\\" # 5\",\n\"7\"\n}", "SEK")
+                .unwrap();
+        assert_eq!((reply.lines, working), (vec![69, 74], "a \"b\" # 5".into()));
     }
 
     #[test]

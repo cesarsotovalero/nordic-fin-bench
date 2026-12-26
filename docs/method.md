@@ -84,8 +84,9 @@ showed it, both with the right number in the working:
   the right number in the working.
 
 So no schema is sent. The instructions describe the form, and the program reads what a model writes: a number with or
-without quotes, the Swedish or the English way, and with text around the JSON. A reply without a number that can be read
-earns nothing, and is kept as the model wrote it.
+without quotes, the Swedish or the English way, with text around the JSON, with comments in it, or with a last value that
+lacks its name, as Gemma 4 E4B wrote 13 times. The rules are the same for every model. A reply without a number that can
+be read earns nothing, and is kept as the model wrote it.
 
 ### Pointing to the line
 
