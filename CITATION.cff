@@ -5,7 +5,7 @@ title: "NordicFinBench: a benchmark for financial document AI on Nordic annual r
 authors:
   - family-names: Soto Valero
     given-names: César
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-12-25
 license: MIT
 url: https://www.cesarsotovalero.net/nordic-fin-bench/

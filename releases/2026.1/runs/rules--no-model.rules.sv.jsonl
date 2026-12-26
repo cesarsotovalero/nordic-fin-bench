@@ -1,4 +1,4 @@
-{"model":"Rules, no model","mode":"rules","language":"sv","release":"2026.1","reports":20,"started":"2026-12-25","harness":"0.1.0"}
+{"model":"Rules, no model","mode":"rules","language":"sv","release":"2026.1","reports":20,"started":"2026-12-26","harness":"0.2.0"}
 {"question":"SE-5594860198-2026-06-30/operating_costs/2025-06-30","outcome":"correct","grounded":true,"value":"-14895","lines":[60],"input_tokens":0,"output_tokens":0,"seconds":0.0}
 {"question":"SE-5594860198-2026-06-30/revenue/2026-06-30","outcome":"correct","grounded":true,"value":"10386024","lines":[54],"input_tokens":0,"output_tokens":0,"seconds":0.0}
 {"question":"SE-5594860198-2026-06-30/current_assets/2026-06-30","outcome":"correct","grounded":true,"value":"5477729","lines":[83],"input_tokens":0,"output_tokens":0,"seconds":0.0}

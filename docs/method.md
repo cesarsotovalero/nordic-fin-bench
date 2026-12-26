@@ -74,11 +74,19 @@ minus sign.
 
 ### The form of the reply
 
-Servers can force a model to follow a JSON schema, and that can change an answer without anyone noticing. In a trial with
-`value` as a JSON number, Qwen3 4B worked out 31,64 % correctly and then wrote 3164: the schema does not allow a decimal
-comma, so the next digit was all it could write. With `value` as text, but without telling the model, it wrote `null` for
-numbers that it had found. So the value is text, the instructions say so with an example, and both the Swedish and the
-English way to write a number are read.
+Servers can force a model to follow a JSON schema, and that can change an answer without anyone noticing. Two trials
+showed it, both with the right number in the working:
+
+- **`value` as a JSON number.** Qwen3 4B worked out 31,64 % and then wrote 3164. The schema does not allow a decimal
+  comma, so the next digit was all it could write.
+- **`value` as text or `null`.** Ministral 3 3B worked out a number and then wrote `null`. It writes numbers
+  without quotes, which the schema does not allow. That way it left 128 of 200 answers empty, and at least 44 of them had
+  the right number in the working.
+
+So no schema is sent. The instructions describe the form, and the program reads what a model writes: a number with or
+without quotes, the Swedish or the English way, with text around the JSON, with comments in it, or with a last value that
+lacks its name, as Gemma 4 E4B wrote 13 times. The rules are the same for every model. A reply without a number that can
+be read earns nothing, and is kept as the model wrote it.
 
 ### Pointing to the line
 

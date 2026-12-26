@@ -15,7 +15,7 @@ use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Client, Settings, read_reply};
+use crate::model::{Client, Settings, read_or_keep};
 use crate::questions::{Question, Tasks};
 use crate::report::{Report, load};
 use crate::rules;
@@ -183,13 +183,7 @@ async fn answer(
         let shown = if run.mode == Mode::Full { report.numbered() } else { search::passages(report, text) };
         let response =
             client.ask(settings, &shown, text).await.with_context(|| format!("no answer to {}", q.id))?;
-        let (reply, working) = match read_reply(&response.text, &q.unit) {
-            Ok((reply, working)) => (Some(reply), working),
-            Err(e) => {
-                tracing::debug!("{}: {e:#}: {}", q.id, response.text);
-                (None, String::new())
-            }
-        };
+        let (reply, working) = read_or_keep(response.text, &q.unit);
         (reply, working, response.input_tokens, response.output_tokens)
     };
     Ok(score(q, reply, working, input_tokens, output_tokens, started.elapsed().as_secs_f64()))
@@ -216,7 +210,7 @@ fn score(
     }
 }
 
-/// Scores the kept answers again, after a change to the scoring or the questions.
+/// Scores the kept answers again, after a change to the scoring, the questions or the way replies are read.
 pub fn rescore(path: &Path, questions: &HashMap<&str, &Question>) -> Result<usize> {
     let (run, answers) = read(path)?;
     let mut text = serde_json::to_string(&run)? + "\n";
@@ -225,9 +219,11 @@ pub fn rescore(path: &Path, questions: &HashMap<&str, &Question>) -> Result<usiz
         let q = questions
             .get(a.question.as_str())
             .with_context(|| format!("{} is not in the release", a.question))?;
-        let readable = a.outcome != Outcome::Invalid;
-        let reply = readable.then(|| Reply { value: a.value, lines: a.lines.clone() });
-        let new = score(q, reply, a.working.clone(), a.input_tokens, a.output_tokens, a.seconds);
+        let (reply, working) = match a.outcome {
+            Outcome::Invalid => read_or_keep(a.working, &q.unit),
+            _ => (Some(Reply { value: a.value, lines: a.lines }), a.working),
+        };
+        let new = score(q, reply, working, a.input_tokens, a.output_tokens, a.seconds);
         changed += usize::from(new.outcome != a.outcome || new.grounded != a.grounded);
         text += &(serde_json::to_string(&new)? + "\n");
     }
